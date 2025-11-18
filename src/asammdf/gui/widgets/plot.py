@@ -238,7 +238,7 @@ class PlotSignal(Signal):
         self.text_conversion = None
 
         if self.conversion:
-            samples = self.conversion.convert(self.samples, as_bytes=True)
+            samples = self.conversion.convert(self.samples, as_bytes=False)
             if samples.dtype.kind not in "SUV":
                 if not allow_nans:
                     nans = np.isnan(samples)
@@ -1528,7 +1528,7 @@ class Plot(QtWidgets.QWidget):
             lambda x: self.plot.keyPressEvent(
                 QtGui.QKeyEvent(
                     QtCore.QEvent.Type.KeyPress,
-                    QtCore.Qt.Key.Key_I,
+                    QtCore.Qt.Key.Key_E,
                     QtCore.Qt.KeyboardModifier.NoModifier,
                 )
             )
@@ -1544,7 +1544,7 @@ class Plot(QtWidgets.QWidget):
             lambda x: self.plot.keyPressEvent(
                 QtGui.QKeyEvent(
                     QtCore.QEvent.Type.KeyPress,
-                    QtCore.Qt.Key.Key_O,
+                    QtCore.Qt.Key.Key_D,
                     QtCore.Qt.KeyboardModifier.NoModifier,
                 )
             )
@@ -3697,6 +3697,7 @@ class PlotGraphics(pg.PlotWidget):
             fmt = "phys"
         self.x_axis.format = fmt
         self.x_axis.origin = origin.astimezone(LOCAL_TIMEZONE)
+        self.x_axis.grid = True
 
         self.y_axis = FormatedAxis(
             "left", maxTickLength=-5, background=self.backgroundBrush().color(), linked_signal=(self, None)
@@ -3705,6 +3706,7 @@ class PlotGraphics(pg.PlotWidget):
 
         self.y_axis.scale_editor_requested.connect(self.open_scale_editor)
         self.y_axis.rangeChanged.connect(self.set_y_range)
+        self.y_axis.grid = True
 
         self.plot_item.setAxisItems({"left": self.y_axis, "bottom": self.x_axis})
 
@@ -3821,11 +3823,11 @@ class PlotGraphics(pg.PlotWidget):
             ).toCombined(),
             QtCore.QKeyCombination(
                 QtCore.Qt.KeyboardModifier.NoModifier,
-                QtCore.Qt.Key.Key_I,
+                QtCore.Qt.Key.Key_E,
             ).toCombined(),
             QtCore.QKeyCombination(
                 QtCore.Qt.KeyboardModifier.NoModifier,
-                QtCore.Qt.Key.Key_O,
+                QtCore.Qt.Key.Key_D,
             ).toCombined(),
             QtCore.QKeyCombination(
                 QtCore.Qt.KeyboardModifier.ShiftModifier,
@@ -3833,7 +3835,7 @@ class PlotGraphics(pg.PlotWidget):
             ).toCombined(),
             QtCore.QKeyCombination(
                 QtCore.Qt.KeyboardModifier.ShiftModifier,
-                QtCore.Qt.Key.Key_O,
+                QtCore.Qt.Key.Key_D,
             ).toCombined(),
             QtCore.QKeyCombination(
                 QtCore.Qt.KeyboardModifier.NoModifier,
@@ -4631,11 +4633,11 @@ class PlotGraphics(pg.PlotWidget):
                             self.cursor_move_finished.emit(self.cursor1)
 
             elif (
-                key in (QtCore.Qt.Key.Key_I, QtCore.Qt.Key.Key_O) and modifier == QtCore.Qt.KeyboardModifier.NoModifier
+                key in (QtCore.Qt.Key.Key_E, QtCore.Qt.Key.Key_D) and modifier == QtCore.Qt.KeyboardModifier.NoModifier
             ):
                 x_range, _ = self.viewbox.viewRange()
                 delta = x_range[1] - x_range[0]
-                if key == QtCore.Qt.Key.Key_I:
+                if key == QtCore.Qt.Key.Key_E:
                     step = -delta * 0.25
                 else:
                     step = delta * 0.5
@@ -4650,11 +4652,11 @@ class PlotGraphics(pg.PlotWidget):
                 self.viewbox.setXRange(x_range[0] - step, x_range[1] + step, padding=0)
 
             elif (
-                key in (QtCore.Qt.Key.Key_I, QtCore.Qt.Key.Key_O)
+                key in (QtCore.Qt.Key.Key_E, QtCore.Qt.Key.Key_D)
                 and modifier == QtCore.Qt.KeyboardModifier.ShiftModifier
                 and not self.locked
             ):
-                if key == QtCore.Qt.Key.Key_I:
+                if key == QtCore.Qt.Key.Key_E:
                     factor = 0.165
                 else:
                     factor = -0.165
@@ -4671,7 +4673,15 @@ class PlotGraphics(pg.PlotWidget):
                 else:
                     delta_proc = 0
 
+                common_axis_handled = False
                 for sig in self.signals:
+                    # Only modify common axis once
+                    if sig.uuid in self.common_axis_items:
+                        if common_axis_handled:
+                            continue
+                        else:
+                            common_axis_handled = True
+
                     sig_y_bottom, sig_y_top = sig.y_range
 
                     # center on the signal cursor Y value

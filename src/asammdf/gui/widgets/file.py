@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from time import time
 from functools import partial
 from hashlib import md5
 import json
@@ -303,6 +304,12 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
             self.mdi_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             self.splitter.addWidget(self.mdi_area)
 
+            self.search_update_timer = QtCore.QTimer(self)
+            self.search_update_timer.setSingleShot(True)
+            self.search_update_timer.setInterval(200) # ms delay
+            self.search_update_timer.timeout.connect(partial(self._update_channel_tree, widget=self.channels_tree))
+            self.channels_search_name.textChanged.connect(self.search_update_timer.start)
+            self.channels_search_bus.textChanged.connect(self.search_update_timer.start)
             self.channels_tree.itemDoubleClicked.connect(self.show_info)
             self.filter_tree.itemDoubleClicked.connect(self.show_info)
 
@@ -613,6 +620,7 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
         iterator = QtWidgets.QTreeWidgetItemIterator(widget)
         signals = set()
 
+        # print("\nTime start"); t = time()
         if widget.mode == "Internal file structure":
             while item := iterator.value():
 
@@ -628,18 +636,46 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
                     signals.add(item.entry)
 
                 iterator += 1
+        # print(f"Iterating took {time() - t:.2f}s"); t = time()
 
         widget.collapseAll()
         widget.clear()
         widget.mode = view.currentText()
+        # print(f"Widget management took {time() - t:.2f}s"); t = time()
 
         if widget.mode == "Natural sort":
             items = []
+
+            t = time()
+            name_pattern = ".*" + self.channels_search_name.text().strip() + ".*"
+            # print("Searching channel names for:", name_pattern)
+            if True:  # TODO self.case_sensitivity.currentText() == "Case insensitive":
+                name_pattern = re.compile(f"(?i){name_pattern}")
+            else:
+                name_pattern = re.compile(name_pattern)
+
+            bus_pattern = self.channels_search_bus.text().strip()
+            # print("Searching channel buses for:", bus_pattern)
+            bus_pattern = re.compile(f"(?i){bus_pattern}")
+            # print(f"Pattern compilation took {time() - t:.2f}s"); t = time()
+
             for i, group in enumerate(self.mdf.groups):
                 for j, ch in enumerate(group.channels):
                     entry = i, j
+                    bus = group.channel_group.acq_source.path or "None"
+                    entry_name = f"{ch.name} —— {bus:<10}"
 
-                    channel = MinimalTreeItem(entry, ch.name, strings=[ch.name], origin_uuid=self.uuid)
+                    # Limit search to 10k items
+                    if len(items) >= 10_000:
+                        break
+
+                    # Apply search
+                    if not name_pattern.search(ch.name):
+                        continue
+                    if not bus_pattern.search(bus):
+                        continue
+
+                    channel = MinimalTreeItem(entry, ch.name, strings=[entry_name, ch.name], origin_uuid=self.uuid)
                     channel.setToolTip(0, f"{ch.name} @ group {i}, index {j}")
 
                     if entry in signals:
@@ -648,12 +684,16 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
                         channel.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
 
                     items.append(channel)
+            # print(f"Collecting {len(items)} items took {time() - t:.2f}s"); t = time()
 
             if len(items) < 30000:
                 items = natsorted(items, key=lambda x: x.name)
             else:
                 items.sort(key=lambda x: x.name)
+            # print(f"Sorting took {time() - t:.2f}s"); t = time()
+
             widget.addTopLevelItems(items)
+            # print(f"Adding took {time() - t:.2f}s"); t = time()
 
         elif widget.mode == "Internal file structure":
             items = []
@@ -2224,6 +2264,10 @@ MultiRasterSeparator;&
 
         elif key == QtCore.Qt.Key.Key_F11:
             self.full_screen_toggled.emit()
+            event.accept()
+
+        elif key == QtCore.Qt.Key.Key_N and modifier == QtCore.Qt.KeyboardModifier.ControlModifier:
+            self._create_window(window_type="Plot")
             event.accept()
 
         elif (

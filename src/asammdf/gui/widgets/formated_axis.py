@@ -552,7 +552,7 @@ class FormatedAxis(pg.AxisItem):
 
                 if self.hovering:
                     if self.background == fn.mkColor("#000000"):
-                        bk = fn.mkColor("#323232")
+                        bk = fn.mkColor("#090909")
                     else:
                         bk = fn.mkColor("#CDCDCD")
 
@@ -711,7 +711,7 @@ class FormatedAxis(pg.AxisItem):
 
             lineAlpha = self.style["tickAlpha"]
             if lineAlpha is None:
-                lineAlpha = (0.6**i) * 255
+                lineAlpha = (0.6**(i+1)) * 255
 
             elif isinstance(lineAlpha, float):
                 lineAlpha *= 255
@@ -737,7 +737,7 @@ class FormatedAxis(pg.AxisItem):
                 p2[axis] = tickStop
                 p2[axis] += tickLength * tickDir
                 tickPen = self.pen()
-                color = tickPen.color()
+                color = QtGui.QColor("#00FF00")
                 color.setAlpha(int(lineAlpha))
                 tickPen.setColor(color)
                 tickSpecs.append((tickPen, Point(p1), Point(p2)))

@@ -69,6 +69,16 @@ class Ui_file_widget(object):
 
         self.channels_layout.addWidget(self.channel_view)
 
+        self.channels_search_name = QLineEdit(self.verticalLayoutWidget)
+        self.channels_search_name.setObjectName(u"channels_search_name")
+        self.channels_search_name.setPlaceholderText(QCoreApplication.translate("SearchDialog", u"channel name pattern", None))
+        self.channels_layout.addWidget(self.channels_search_name)
+
+        self.channels_search_bus = QLineEdit(self.verticalLayoutWidget)
+        self.channels_search_bus.setObjectName(u"channels_search_bus")
+        self.channels_search_bus.setPlaceholderText(QCoreApplication.translate("SearchDialog", u"channel bus pattern", None))
+        self.channels_layout.addWidget(self.channels_search_bus)
+
         self.channels_tree = TreeWidget(self.verticalLayoutWidget)
         self.channels_tree.setObjectName(u"channels_tree")
 

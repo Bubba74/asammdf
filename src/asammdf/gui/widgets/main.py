@@ -370,9 +370,9 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
 
         icon = QtGui.QIcon()
         icon.addPixmap(QtGui.QPixmap(":/fit.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
-        fullscreen = QtGui.QAction(icon, f"{'Fullscreen': <20}\tF11", menu)
+        fullscreen = QtGui.QAction(icon, f"{'Fullscreen': <20}\tCtrl+Shift+F", menu)
         fullscreen.triggered.connect(self.toggle_fullscreen)
-        fullscreen.setShortcut(QtCore.Qt.Key.Key_F11)
+        fullscreen.setShortcut(QtGui.QKeySequence("Ctrl+Shift+F"))
 
         icon = QtGui.QIcon()
         icon.addPixmap(QtGui.QPixmap(":/fit.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
@@ -616,10 +616,10 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         action.setShortcut(QtGui.QKeySequence("Shift+C"))
         subs.addAction(action)
 
-        action = QtGui.QAction("{: <20}\tShift+T".format("Tile sub-windows in a grid"), menu)
-        action.triggered.connect(partial(self.show_sub_windows, mode="tile"))
-        action.setShortcut(QtGui.QKeySequence("Shift+T"))
-        subs.addAction(action)
+        # action = QtGui.QAction("{: <20}\tCtrl+Shift+T".format("Tile sub-windows in a grid"), menu)
+        # action.triggered.connect(partial(self.show_sub_windows, mode="tile"))
+        # action.setShortcut(QtGui.QKeySequence("Ctrl+Shift+T"))
+        # subs.addAction(action)
 
         action = QtGui.QAction("{: <20}\tShift+V".format("Tile sub-windows vertically"), menu)
         action.triggered.connect(partial(self.show_sub_windows, mode="tile vertically"))
