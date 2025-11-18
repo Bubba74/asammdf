@@ -168,6 +168,19 @@ lack the proper compiler setup to compile the c-extension code, then
 you can simply copy-paste the package code to your site-packages. In this
 way the python fallback code will be used instead of the compiled c-extension code.
 
+### Installing a fork
+
+```shell
+git clone <fork-github-url>
+cd ~/venv/lib/python3.9/site-packages
+
+# Remove packaged source
+rm -r asammdf/
+
+# Replace with link to cloned source
+ln -s ~/asammdf/src/asammdf/ asammdf
+```
+
 ## Dependencies
 
 asammdf uses the following libraries
