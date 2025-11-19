@@ -32,6 +32,8 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         super(Ui_PyMDFMainWindow, self).__init__(*args, **kwargs)
         WithMDIArea.__init__(self, comparison=True)
         self.setupUi(self)
+        app = QtWidgets.QApplication.instance()
+        app.setWindowIcon(QtGui.QIcon(":/asammdf.png"))
         self._settings = QtCore.QSettings()
         self._settings.setValue("current_theme", self._settings.value("theme", "Light"))
         self._light_palette = self.palette()
