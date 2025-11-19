@@ -2590,7 +2590,7 @@ class Plot(QtWidgets.QWidget):
 
     def flash_curve(self, item, column):
         if self.plot.cursor1:
-            self.plot.flash_current_signal = 6
+            self.plot.flash_current_signal = 3
             self.plot.update()
 
     def hide_axes(self, event=None, hide=None):
