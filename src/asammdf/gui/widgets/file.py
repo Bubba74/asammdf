@@ -2262,6 +2262,9 @@ MultiRasterSeparator;&
             self.search()
             event.accept()
 
+        elif key == QtCore.Qt.Key.Key_F and modifier == QtCore.Qt.KeyboardModifier.AltModifier:
+            self.channels_search_name.setFocus()
+
         elif key == QtCore.Qt.Key.Key_F11:
             self.full_screen_toggled.emit()
             event.accept()

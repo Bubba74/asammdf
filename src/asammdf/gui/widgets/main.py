@@ -1375,6 +1375,11 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
                             )
                         self.add_window((ret, names))
 
+        elif key == QtCore.Qt.Key.Key_F and modifier == QtCore.Qt.KeyboardModifier.AltModifier:
+            if self.files.count() and self.stackedWidget.currentIndex() == 0:
+                self.files.currentWidget().keyPressEvent(event)
+            event.accept()
+
         elif key == QtCore.Qt.Key.Key_F11:
             self.toggle_fullscreen()
             event.accept()

@@ -2665,6 +2665,9 @@ class Plot(QtWidgets.QWidget):
         key = event.key()
         modifiers = event.modifiers()
 
+        if key == QtCore.Qt.Key.Key_F and modifiers == QtCore.Qt.KeyboardModifier.AltModifier:
+            super().keyPressEvent(event)
+
         if key == QtCore.Qt.Key.Key_M and modifiers == QtCore.Qt.KeyboardModifier.NoModifier:
             event.accept()
             ch_size, plt_size, info_size = self.splitter.sizes()
