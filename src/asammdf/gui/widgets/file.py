@@ -1644,8 +1644,20 @@ MultiRasterSeparator;&
         if index == 0xFFFFFFFFFFFFFFFF:
             return
 
-        # Get the channel name
-        channel_name = item.name
+        # Get channel info
+        ch = self.mdf.groups[group_index].channels[index]
+
+        # Build the signal dictionary in the expected format
+        signal_info = {
+            "name": ch.name,
+            "group_index": group_index,
+            "channel_index": index,
+            "origin_uuid": self.uuid,
+            "type": "channel",
+            "ranges": [],
+            "uuid": os.urandom(6).hex(),
+            "enabled": True,
+        }
 
         # Find the last active plot window
         active_window = self.mdi_area.activeSubWindow()
@@ -1653,7 +1665,7 @@ MultiRasterSeparator;&
         if active_window and isinstance(active_window.widget(), Plot):
             # Add to the active plot window
             plot_widget = active_window.widget()
-            self.add_new_channels([channel_name], plot_widget)
+            self.add_new_channels([signal_info], plot_widget)
         else:
             # No active plot window, find the most recent plot window
             plot_windows = [
@@ -1664,10 +1676,10 @@ MultiRasterSeparator;&
             if plot_windows:
                 # Use the first plot window (most recently created/used)
                 plot_widget = plot_windows[0].widget()
-                self.add_new_channels([channel_name], plot_widget)
+                self.add_new_channels([signal_info], plot_widget)
             else:
                 # No plot windows exist, create a new one with this channel
-                self.add_window(("Plot", [channel_name]))
+                self.add_window(("Plot", [signal_info]))
 
     def clear_filter(self):
         iterator = QtWidgets.QTreeWidgetItemIterator(self.filter_tree)
