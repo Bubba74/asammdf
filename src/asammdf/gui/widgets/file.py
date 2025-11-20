@@ -588,6 +588,10 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
         self.restore_export_setttings()
         self.connect_export_updates()
 
+        # Add Ctrl+N shortcut to create new plot window (works even when tree has focus)
+        self.new_plot_shortcut = QtGui.QShortcut(QtGui.QKeySequence("Ctrl+N"), self)
+        self.new_plot_shortcut.activated.connect(lambda: self._create_window(window_type="Plot"))
+
     def sizeHint(self):
         return QtCore.QSize(1, 1)
 
