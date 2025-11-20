@@ -310,8 +310,8 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
             self.search_update_timer.timeout.connect(partial(self._update_channel_tree, widget=self.channels_tree))
             self.channels_search_name.textChanged.connect(self.search_update_timer.start)
             self.channels_search_bus.textChanged.connect(self.search_update_timer.start)
-            self.channels_tree.itemDoubleClicked.connect(self.show_info)
-            self.filter_tree.itemDoubleClicked.connect(self.show_info)
+            self.channels_tree.itemDoubleClicked.connect(self.add_channel_to_plot)
+            self.filter_tree.itemDoubleClicked.connect(self.add_channel_to_plot)
 
             self.channel_view.setCurrentIndex(-1)
             self.filter_view.setCurrentIndex(-1)
@@ -1635,6 +1635,39 @@ MultiRasterSeparator;&
 
             msg = ChannelInfoDialog(channel, self)
             msg.show()
+
+    def add_channel_to_plot(self, item, column):
+        """Add a channel to the last active plot window on double-click."""
+        group_index, index = item.entry
+
+        # Skip if this is a channel group (not a channel)
+        if index == 0xFFFFFFFFFFFFFFFF:
+            return
+
+        # Get the channel name
+        channel_name = item.name
+
+        # Find the last active plot window
+        active_window = self.mdi_area.activeSubWindow()
+
+        if active_window and isinstance(active_window.widget(), Plot):
+            # Add to the active plot window
+            plot_widget = active_window.widget()
+            self.add_new_channels([channel_name], plot_widget)
+        else:
+            # No active plot window, find the most recent plot window
+            plot_windows = [
+                window for window in self.mdi_area.subWindowList()
+                if isinstance(window.widget(), Plot)
+            ]
+
+            if plot_windows:
+                # Use the first plot window (most recently created/used)
+                plot_widget = plot_windows[0].widget()
+                self.add_new_channels([channel_name], plot_widget)
+            else:
+                # No plot windows exist, create a new one with this channel
+                self.add_window(("Plot", [channel_name]))
 
     def clear_filter(self):
         iterator = QtWidgets.QTreeWidgetItemIterator(self.filter_tree)
