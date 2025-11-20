@@ -153,6 +153,56 @@ def simple_max(a, b):
     return a
 
 
+def remove_common_prefix_from_conversion(conversion):
+    """
+    Modify a conversion object's text_N attributes to remove common prefixes.
+    Splits only on underscore boundaries and keeps at least the final segment.
+    Modifies the conversion object in place.
+
+    Args:
+        conversion: Conversion object with a referenced_blocks dictionary
+            - where each item is a mapping from 'text_N' to its label
+    """
+    if not conversion or not hasattr(conversion, "referenced_blocks"):
+        return
+
+    # Collect all text values from the conversion
+    texts = []
+    text_attrs = []
+    for text_N, label in conversion.referenced_blocks.items():
+        if text_N != "default_addr":
+            text_attrs.append(text_N)
+            texts.append(label)
+
+    if len(texts) < 2:
+        return  # Need at least 2 values to find common prefix
+
+    # Handle bytes
+    separator = b'_'
+
+    # Split all strings into segments
+    split_strings = [s.split(separator) for s in texts]
+
+    # Find common prefix segments
+    common_prefix_count = 0
+    min_segments = min(len(parts) for parts in split_strings)
+
+    # We need to keep at least 1 segment, so check up to min_segments - 1
+    for i in range(min_segments - 1):
+        first_segment = split_strings[0][i]
+        if all(parts[i] == first_segment for parts in split_strings):
+            common_prefix_count += 1
+        else:
+            break
+
+    # Apply prefix removal if we found a common prefix
+    if common_prefix_count > 0:
+        for attr, label in zip(text_attrs, texts):
+            parts = label.split(separator)
+            trimmed = separator.join(parts[common_prefix_count:])
+            conversion.referenced_blocks[attr] = trimmed
+
+
 def get_descriptions_by_uuid(mime):
     descriptions = {}
     if mime:
@@ -255,6 +305,8 @@ class PlotSignal(Signal):
                     self.phys_samples = samples
             else:
                 self.text_conversion = self.conversion
+                # Remove common prefix from text conversion values
+                remove_common_prefix_from_conversion(self.text_conversion)
                 self.phys_samples = self.raw_samples = self.samples
 
         else:
