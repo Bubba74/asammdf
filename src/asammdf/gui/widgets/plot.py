@@ -2625,7 +2625,7 @@ class Plot(QtWidgets.QWidget):
         self.set_font_size(new_size)
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasFormat("application/octet-stream-asammdf"):
+        if e.mimeData().hasFormat("application/octet-stream-asammdf") or e.mimeData().hasUrls():
             e.accept()
         super().dragEnterEvent(e)
 
@@ -2637,6 +2637,19 @@ class Plot(QtWidgets.QWidget):
             if data.hasFormat("application/octet-stream-asammdf"):
                 names = extract_mime_names(data)
                 self.add_channels_request.emit(names)
+            elif data.hasUrls():
+                # File drop - propagate to parent for opening
+                from .. import utils
+                files = []
+                for url in data.urls():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
+                        files.append(str(path))
+                if files and hasattr(self.owner, 'open_new_files'):
+                    self.owner.open_new_files.emit(files)
+                    e.accept()
+                else:
+                    e.ignore()
             else:
                 e.ignore()
 
@@ -4314,7 +4327,7 @@ class PlotGraphics(pg.PlotWidget):
         self.update()
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasFormat("application/octet-stream-asammdf"):
+        if e.mimeData().hasFormat("application/octet-stream-asammdf") or e.mimeData().hasUrls():
             e.accept()
         super().dragEnterEvent(e)
 
@@ -4375,6 +4388,19 @@ class PlotGraphics(pg.PlotWidget):
             if data.hasFormat("application/octet-stream-asammdf"):
                 names = extract_mime_names(data)
                 self.add_channels_request.emit(names)
+            elif data.hasUrls():
+                # File drop - propagate to parent for opening
+                from .. import utils
+                files = []
+                for url in data.urls():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
+                        files.append(str(path))
+                if files and hasattr(self.plot_parent.owner, 'open_new_files'):
+                    self.plot_parent.owner.open_new_files.emit(files)
+                    e.accept()
+                else:
+                    e.ignore()
             else:
                 e.ignore()
 

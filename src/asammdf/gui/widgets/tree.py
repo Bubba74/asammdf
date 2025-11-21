@@ -523,6 +523,27 @@ class ChannelsTreeWidget(QtWidgets.QTreeWidget):
 
                 self.add_channels_request.emit(names)
                 e.accept()
+            elif data.hasUrls():
+                # File drop - propagate to parent plot widget for opening
+                from pathlib import Path
+                from .. import utils
+                files = []
+                for url in data.urls():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
+                        files.append(str(path))
+                if files:
+                    # Get the parent Plot widget and emit through its owner
+                    plot_widget = self.parent()
+                    while plot_widget and not hasattr(plot_widget, 'owner'):
+                        plot_widget = plot_widget.parent()
+                    if plot_widget and hasattr(plot_widget, 'owner') and hasattr(plot_widget.owner, 'open_new_files'):
+                        plot_widget.owner.open_new_files.emit(files)
+                        e.accept()
+                    else:
+                        e.ignore()
+                else:
+                    e.ignore()
             else:
                 e.ignore()
 
