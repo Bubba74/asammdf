@@ -1360,16 +1360,16 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
     def dropEvent(self, e):
         try:
             if self.stackedWidget.currentIndex() == 0:
-                for path in e.mimeData().text().splitlines():
-                    path = Path(path.replace(r"file://", ""))
+                for url in e.mimeData().urls():
+                    path = Path(url.toLocalFile())
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
                         self._open_file(path)
             else:
                 icon = QtGui.QIcon()
                 icon.addPixmap(QtGui.QPixmap(":/file.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
 
-                for path in e.mimeData().text().splitlines():
-                    path = Path(path.replace(r"file://", ""))
+                for url in e.mimeData().urls():
+                    path = Path(url.toLocalFile())
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
                         row = self.batch.files_list.count()
                         self.batch.files_list.addItem(str(path))

@@ -898,8 +898,8 @@ class MdiAreaWidget(MdiAreaMixin, QtWidgets.QMdiArea):
             else:
                 try:
                     files = []
-                    for path in e.mimeData().text().splitlines():
-                        path = Path(path.replace(r"file:///", ""))
+                    for url in e.mimeData().urls():
+                        path = Path(url.toLocalFile())
                         if (
                             path.suffix.lower()
                             in utils.SUPPORTED_FILE_EXTENSIONS | utils.SUPPORTED_BUS_DATABASE_EXTENSIONS
