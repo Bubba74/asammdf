@@ -100,6 +100,11 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         action.setShortcut(QtGui.QKeySequence("Ctrl+O"))
         open_group.addAction(action)
 
+        action = QtGui.QAction(icon, "Replace", menu)
+        action.triggered.connect(self.replace_file)
+        action.setShortcut(QtGui.QKeySequence("Ctrl+Shift+O"))
+        open_group.addAction(action)
+
         action = QtGui.QAction(icon, "Open folder", menu)
         action.triggered.connect(self.open_folder)
         open_group.addAction(action)
@@ -1237,6 +1242,65 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
 
         for file_name in natsorted(file_names):
             self._open_file(file_name)
+
+    def replace_file(self, event):
+        # Only works in single files mode
+        if self.stackedWidget.currentIndex() != 0:
+            return
+
+        # Get current tab index
+        current_index = self.files.currentIndex()
+        if current_index < 0:
+            # No file open, just open a new one
+            self.open_file(event)
+            return
+
+        # Save the current window configurations before closing
+        current_widget = self.files.widget(current_index)
+        saved_config = current_widget.to_config()
+
+        system = platform.system().lower()
+        if system == "linux":
+            # see issue #567
+            # file extension is case sensitive on linux
+            file_names, _ = QtWidgets.QFileDialog.getOpenFileNames(
+                self,
+                "Select measurement file to replace current file",
+                self._settings.value("last_opened_path", "", str),
+                "CSV (*.csv);;MDF v3 (*.dat *.mdf);;MDF v4(*.mf4 *.mf4z);;DL3/ERG files (*.dl3 *.erg);;All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+                "All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+                options=QtWidgets.QFileDialog.Option.DontUseNativeDialog,
+            )
+        else:
+            file_names, _ = QtWidgets.QFileDialog.getOpenFileNames(
+                self,
+                "Select measurement file to replace current file",
+                self._settings.value("last_opened_path", "", str),
+                "CSV (*.csv);;MDF v3 (*.dat *.mdf);;MDF v4(*.mf4 *.mf4z);;DL3/ERG files (*.dl3 *.erg);;All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+                "All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+            )
+
+        if file_names:
+            self._settings.setValue("last_opened_path", file_names[0])
+            gc.collect()
+
+            # Close the current file
+            self.close_file(current_index)
+
+            # Open the new file(s)
+            for file_name in natsorted(file_names):
+                self._open_file(file_name)
+
+            # Restore the windows on the first opened file
+            new_widget = self.files.widget(current_index)
+            if new_widget and saved_config.get("windows"):
+                # Restore each window
+                for window_info in saved_config["windows"]:
+                    try:
+                        new_widget.load_window(window_info)
+                    except Exception:
+                        # If a window fails to load (e.g., missing channels), skip it
+                        pass
 
     def open_folder(self, event):
         folder = QtWidgets.QFileDialog.getExistingDirectory(
