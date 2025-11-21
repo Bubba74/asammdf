@@ -161,7 +161,6 @@ class ViewBoxWithCursor(pg.ViewBox):
 
         self.zoom = None
         self.zoom_start = None
-        self.zoom_start_scene_pos = None  # Store scene position for delta calculation
         self._matrixNeedsUpdate = True
         self.updateMatrix()
 
@@ -169,9 +168,6 @@ class ViewBoxWithCursor(pg.ViewBox):
         self.plot = plot
 
         self._settings = QtCore.QSettings()
-
-        # Set default mouse mode to cursor for drag-to-zoom functionality
-        self.setMouseMode(ViewBoxWithCursor.CursorMode)
 
     def __repr__(self):
         return "ASAM ViewBox"
@@ -224,34 +220,12 @@ class ViewBoxWithCursor(pg.ViewBox):
         if self.state["mouseMode"] == ViewBoxWithCursor.CursorMode and not ignore_cursor:
             if ev.button() == QtCore.Qt.MouseButton.LeftButton:
                 self.sigCursorMoved.emit(ev)
-
-                # Determine zoom mode based on drag direction
                 if self.zoom_start is not None:
-                    # Calculate the drag delta in scene coordinates
-                    delta_x = abs(pos.x() - self.zoom_start_scene_pos.x())
-                    delta_y = abs(pos.y() - self.zoom_start_scene_pos.y())
-
-                    # Determine zoom mode based on drag direction
-                    # Primarily X-axis: Y change < 20 pixels
-                    # Primarily Y-axis: X change < 20 pixels
-                    # Both axes: significant change in both
-                    if delta_y < 20:
-                        # X-axis zoom only
-                        current_zoom = self.X_zoom
-                    elif delta_x < 20:
-                        # Y-axis zoom only
-                        current_zoom = self.Y_zoom
-                    else:
-                        # Both axes zoom
-                        current_zoom = self.XY_zoom[0]
-
                     end = self.mapSceneToView(ev.scenePos())
-                    self.sigZoomChanged.emit((self.zoom_start, end, current_zoom))
-
+                    self.sigZoomChanged.emit((self.zoom_start, end, self.zoom))
                     if ev.isFinish():
-                        self.sigZoomFinished.emit((self.zoom_start, end, current_zoom))
+                        self.sigZoomFinished.emit((self.zoom_start, end, self.zoom))
                         self.zoom_start = None
-                        self.zoom_start_scene_pos = None
                         self.sigZoomChanged.emit(None)
 
             else:
@@ -305,18 +279,22 @@ class ViewBoxWithCursor(pg.ViewBox):
                 self.sigRangeChangedManually.emit(mask)
 
     def keyPressEvent(self, ev):
-        # Zoom mode is now determined by drag direction, not keyboard modifiers
+        if self.zoom_start is None:
+            self.zoom = ev.keyCombination().toCombined()
         ev.ignore()
 
     def keyReleaseEvent(self, ev):
-        # Zoom mode is now determined by drag direction, not keyboard modifiers
+        if self.zoom_start is None:
+            self.zoom = None
         ev.ignore()
 
     def mousePressEvent(self, ev):
-        if self.state["mouseMode"] == ViewBoxWithCursor.CursorMode:
-            # Always start zoom mode in cursor mode, direction will be determined during drag
+        if self.state["mouseMode"] == ViewBoxWithCursor.CursorMode and self.zoom in (
+            self.X_zoom,
+            self.Y_zoom,
+            *self.XY_zoom,
+        ):
             self.zoom_start = self.mapSceneToView(ev.scenePos())
-            self.zoom_start_scene_pos = ev.scenePos()
 
         ev.ignore()
 

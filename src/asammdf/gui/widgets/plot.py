@@ -1393,7 +1393,7 @@ class Plot(QtWidgets.QWidget):
 
     item_double_click_handling = "enable/disable"
     dynamic_columns_width = True
-    mouse_mode = "cursor"
+    mouse_mode = "pan"
 
     def __init__(
         self,
@@ -3646,7 +3646,7 @@ class PlotGraphics(pg.PlotWidget):
         self.initial_x_range = "adjust"
         super().__init__(viewBox=viewBox)
 
-        self.plotItem.vb.setLeftButtonAction("cursor")
+        self.plotItem.vb.setLeftButtonAction(Plot.mouse_mode)
 
         self.lock = Lock()
 
@@ -3736,8 +3736,7 @@ class PlotGraphics(pg.PlotWidget):
         )
 
         self.scene_.contextMenu = []
-        # Enable the viewbox menu to allow switching mouse modes
-        self.plot_item.setMenuEnabled(True, self.viewbox.menu)
+        self.plot_item.setMenuEnabled(False, None)
 
         self.common_axis_items = set()
         self.common_axis_label = ""
@@ -4264,33 +4263,19 @@ class PlotGraphics(pg.PlotWidget):
             r_top = (y2 - y_bottom) / (y_top - y_bottom)
             r_bottom = (y1 - y_bottom) / (y_top - y_bottom)
 
-            # Only apply Y-zoom to signals in the common axis
-            common_axis_handled = False
             for sig in self.signals:
-                # Skip signals not in common axis
-                if sig.uuid not in self.common_axis_items:
-                    continue
-
-                # Only modify common axis once
-                if common_axis_handled:
-                    continue
-                else:
-                    common_axis_handled = True
-
                 sig_y_bottom, sig_y_top = sig.y_range
                 delta = sig_y_top - sig_y_bottom
                 sig_y_top = sig_y_bottom + r_top * delta
                 sig_y_bottom = sig_y_bottom + r_bottom * delta
 
-                # Apply to all common axis signals
-                for common_sig in self.signals:
-                    if common_sig.uuid in self.common_axis_items:
-                        common_sig_obj, idx = self.signal_by_uuid(common_sig.uuid)
-                        axis = self.axes[idx]
-                        if isinstance(axis, FormatedAxis):
-                            axis.setRange(sig_y_bottom, sig_y_top)
-                        else:
-                            self.set_y_range(common_sig.uuid, (sig_y_bottom, sig_y_top))
+                sig, idx = self.signal_by_uuid(sig.uuid)
+
+                axis = self.axes[idx]
+                if isinstance(axis, FormatedAxis):
+                    axis.setRange(sig_y_bottom, sig_y_top)
+                else:
+                    self.set_y_range(sig.uuid, (sig_y_bottom, sig_y_top))
 
         if zoom_mode in (self.viewbox.X_zoom, *self.viewbox.XY_zoom):
             x1, x2 = sorted([p1.x(), p2.x()])
