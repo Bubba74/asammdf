@@ -118,6 +118,7 @@ class Delegate(QtWidgets.QStyledItemDelegate):
 
 class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
     open_new_files = QtCore.Signal(object)
+    replace_files_request = QtCore.Signal(object, object)  # (file_names, saved_config)
     full_screen_toggled = QtCore.Signal()
     display_file_modified = QtCore.Signal(str)
 
@@ -1741,6 +1742,18 @@ MultiRasterSeparator;&
         self.clear_windows()
 
         self.mdf = None
+
+    def replace_measurement_file(self, file_names):
+        """Replace the current measurement file while preserving all window configurations"""
+        if not file_names:
+            return
+
+        # Save current window configurations
+        saved_config = self.to_config()
+
+        # Emit signal to parent to handle the replacement
+        # Parent will close this widget and create a new one with the config
+        self.replace_files_request.emit(file_names, saved_config)
 
     def _create_window(self, event=None, window_type=None):
         if window_type is None:

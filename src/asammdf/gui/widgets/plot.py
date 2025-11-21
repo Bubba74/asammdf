@@ -2638,7 +2638,8 @@ class Plot(QtWidgets.QWidget):
                 names = extract_mime_names(data)
                 self.add_channels_request.emit(names)
             elif data.hasUrls():
-                # File drop - propagate to parent for opening
+                # File drop - show dialog to choose action
+                from ..dialogs.file_action_dialog import FileActionDialog
                 from .. import utils
                 files = []
                 for url in data.urls():
@@ -2646,8 +2647,20 @@ class Plot(QtWidgets.QWidget):
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
                         files.append(str(path))
                 if files and hasattr(self.owner, 'open_new_files'):
-                    self.owner.open_new_files.emit(files)
-                    e.accept()
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        if dialog.should_replace():
+                            if hasattr(self.owner, 'replace_measurement_file'):
+                                self.owner.replace_measurement_file(files)
+                                e.accept()
+                            else:
+                                e.ignore()
+                        else:
+                            self.owner.open_new_files.emit(files)
+                            e.accept()
+                    else:
+                        e.ignore()
                 else:
                     e.ignore()
             else:
@@ -4389,7 +4402,8 @@ class PlotGraphics(pg.PlotWidget):
                 names = extract_mime_names(data)
                 self.add_channels_request.emit(names)
             elif data.hasUrls():
-                # File drop - propagate to parent for opening
+                # File drop - show dialog to choose action
+                from ..dialogs.file_action_dialog import FileActionDialog
                 from .. import utils
                 files = []
                 for url in data.urls():
@@ -4397,8 +4411,20 @@ class PlotGraphics(pg.PlotWidget):
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
                         files.append(str(path))
                 if files and hasattr(self.plot_parent.owner, 'open_new_files'):
-                    self.plot_parent.owner.open_new_files.emit(files)
-                    e.accept()
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        if dialog.should_replace():
+                            if hasattr(self.plot_parent.owner, 'replace_measurement_file'):
+                                self.plot_parent.owner.replace_measurement_file(files)
+                                e.accept()
+                            else:
+                                e.ignore()
+                        else:
+                            self.plot_parent.owner.open_new_files.emit(files)
+                            e.accept()
+                    else:
+                        e.ignore()
                 else:
                     e.ignore()
             else:

@@ -1210,9 +1210,35 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
                 self.files.setTabToolTip(index, str(file_name))
                 self.files.setCurrentIndex(index)
                 widget.open_new_files.connect(self._open_file)
+                widget.replace_files_request.connect(self._handle_replace_files)
                 widget.full_screen_toggled.connect(self.toggle_fullscreen)
 
                 self.edit_cursor_options()
+
+    def _handle_replace_files(self, file_names, saved_config):
+        """Handle replace file request from FileWidget"""
+        # Get the index of the widget that sent the signal
+        sender_widget = self.sender()
+        current_index = self.files.indexOf(sender_widget)
+
+        if current_index < 0:
+            return
+
+        # Close the current file
+        self.close_file(current_index)
+
+        # Open new file(s)
+        for file_name in natsorted(file_names):
+            self._open_file(file_name)
+
+        # Restore windows on the newly opened file
+        new_widget = self.files.widget(current_index)
+        if new_widget and saved_config.get("windows"):
+            for window_info in saved_config["windows"]:
+                try:
+                    new_widget.load_window(window_info)
+                except Exception:
+                    pass
 
     def open_file(self, event):
         system = platform.system().lower()
@@ -1360,10 +1386,50 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
     def dropEvent(self, e):
         try:
             if self.stackedWidget.currentIndex() == 0:
+                from .dialogs.file_action_dialog import FileActionDialog
+
+                files = []
                 for url in e.mimeData().urls():
                     path = Path(url.toLocalFile())
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
-                        self._open_file(path)
+                        files.append(str(path))
+
+                if files:
+                    # Show dialog to ask user what to do
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        if dialog.should_replace():
+                            # Use the replace_file logic
+                            current_index = self.files.currentIndex()
+                            if current_index >= 0:
+                                # Save window config before closing
+                                current_widget = self.files.widget(current_index)
+                                saved_config = current_widget.to_config()
+
+                                # Close current file
+                                self.close_file(current_index)
+
+                                # Open new file(s)
+                                for file_name in natsorted(files):
+                                    self._open_file(file_name)
+
+                                # Restore windows
+                                new_widget = self.files.widget(current_index)
+                                if new_widget and saved_config.get("windows"):
+                                    for window_info in saved_config["windows"]:
+                                        try:
+                                            new_widget.load_window(window_info)
+                                        except Exception:
+                                            pass
+                            else:
+                                # No file open, just open
+                                for file_name in natsorted(files):
+                                    self._open_file(file_name)
+                        else:
+                            # Add new trace(s)
+                            for file_name in natsorted(files):
+                                self._open_file(file_name)
             else:
                 icon = QtGui.QIcon()
                 icon.addPixmap(QtGui.QPixmap(":/file.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
