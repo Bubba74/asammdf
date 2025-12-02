@@ -323,36 +323,7 @@ class ViewBoxWithCursor(pg.ViewBox):
 
         pos = ev.pos()
 
-        # Handle high-precision scrolling (trackpad) vs discrete wheel (mouse)
-        # QGraphicsSceneWheelEvent provides delta() (int) and newer pixelDelta() (QPoint)
-        delta_val = 0
-        is_trackpad = False
-
-        if hasattr(ev, 'pixelDelta'):
-            pixel_delta = ev.pixelDelta()
-            if not pixel_delta.isNull() and pixel_delta.y() != 0:
-                # High-precision scrolling device (trackpad)
-                delta_val = pixel_delta.y() / 120.0
-                is_trackpad = True
-
-        if delta_val == 0 and hasattr(ev, 'delta'):
-            # Standard wheel event or trackpad fallback
-            delta_int = ev.delta()
-            if delta_int != 0:
-                delta_val = delta_int / 120.0
-                # Detect trackpad by small delta values (typically < 120)
-                if abs(delta_int) < 120:
-                    is_trackpad = True
-
-        if delta_val == 0:
-            # No valid scroll delta, ignore event
-            return
-
-        # Reduce trackpad sensitivity by 10x for better control
-        if is_trackpad:
-            delta_val = delta_val / 10.0
-
-        s = 1.02 ** (delta_val * self.state["wheelScaleFactor"])  # actual scaling factor
+        s = 1.02 ** (ev.delta() * self.state["wheelScaleFactor"])  # actual scaling factor
 
         s = [(None if m is False else s) for m in mask]
         if any(np.isnan(v) for v in s if v is not None):

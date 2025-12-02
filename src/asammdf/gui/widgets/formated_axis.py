@@ -427,32 +427,7 @@ class FormatedAxis(pg.AxisItem):
 
                 delta = sig_y_top - sig_y_bottom
 
-                # Handle high-precision scrolling (trackpad) vs discrete wheel (mouse)
-                scroll_delta = 0
-                is_trackpad = False
-
-                if hasattr(event, 'pixelDelta'):
-                    pixel_delta = event.pixelDelta()
-                    if not pixel_delta.isNull() and pixel_delta.y() != 0:
-                        scroll_delta = pixel_delta.y()
-                        is_trackpad = True
-
-                if scroll_delta == 0 and hasattr(event, 'delta'):
-                    delta_int = event.delta()
-                    if delta_int != 0:
-                        scroll_delta = delta_int
-                        # Detect trackpad by small delta values (typically < 120)
-                        if abs(delta_int) < 120:
-                            is_trackpad = True
-
-                if scroll_delta == 0:
-                    return
-
-                # Reduce trackpad sensitivity by 10x for better control
-                if is_trackpad:
-                    scroll_delta = scroll_delta / 10.0
-
-                if scroll_delta > 0:
+                if event.delta() > 0:
                     end = sig_y_top - 0.165 * delta
                     start = sig_y_bottom + 0.165 * delta
                 else:
@@ -470,32 +445,7 @@ class FormatedAxis(pg.AxisItem):
 
                 delta = self.range[-1] - self.range[0]
 
-                # Handle high-precision scrolling (trackpad) vs discrete wheel (mouse)
-                scroll_delta = 0
-                is_trackpad = False
-
-                if hasattr(event, 'pixelDelta'):
-                    pixel_delta = event.pixelDelta()
-                    if not pixel_delta.isNull() and pixel_delta.y() != 0:
-                        scroll_delta = pixel_delta.y()
-                        is_trackpad = True
-
-                if scroll_delta == 0 and hasattr(event, 'delta'):
-                    delta_int = event.delta()
-                    if delta_int != 0:
-                        scroll_delta = delta_int
-                        # Detect trackpad by small delta values (typically < 120)
-                        if abs(delta_int) < 120:
-                            is_trackpad = True
-
-                if scroll_delta == 0:
-                    return
-
-                # Reduce trackpad sensitivity by 10x for better control
-                if is_trackpad:
-                    scroll_delta = scroll_delta / 10.0
-
-                if scroll_delta > 0:
+                if event.delta() > 0:
                     delta = 0.66 * delta
                 else:
                     delta = 1.33 * delta
@@ -532,32 +482,7 @@ class FormatedAxis(pg.AxisItem):
 
                         delta = sig_y_top - sig_y_bottom
 
-                        # Handle high-precision scrolling (trackpad) vs discrete wheel (mouse)
-                        scroll_delta = 0
-                        is_trackpad = False
-
-                        if hasattr(event, 'pixelDelta'):
-                            pixel_delta = event.pixelDelta()
-                            if not pixel_delta.isNull() and pixel_delta.y() != 0:
-                                scroll_delta = pixel_delta.y()
-                                is_trackpad = True
-
-                        if scroll_delta == 0 and hasattr(event, 'delta'):
-                            delta_int = event.delta()
-                            if delta_int != 0:
-                                scroll_delta = delta_int
-                                # Detect trackpad by small delta values (typically < 120)
-                                if abs(delta_int) < 120:
-                                    is_trackpad = True
-
-                        if scroll_delta == 0:
-                            return
-
-                        # Reduce trackpad sensitivity by 10x for better control
-                        if is_trackpad:
-                            scroll_delta = scroll_delta / 10.0
-
-                        if scroll_delta > 0:
+                        if event.delta() > 0:
                             end = sig_y_top - 0.165 * delta
                             start = sig_y_bottom + 0.165 * delta
                         else:
@@ -575,32 +500,7 @@ class FormatedAxis(pg.AxisItem):
 
                         delta = self.range[-1] - self.range[0]
 
-                        # Handle high-precision scrolling (trackpad) vs discrete wheel (mouse)
-                        scroll_delta = 0
-                        is_trackpad = False
-
-                        if hasattr(event, 'pixelDelta'):
-                            pixel_delta = event.pixelDelta()
-                            if not pixel_delta.isNull() and pixel_delta.y() != 0:
-                                scroll_delta = pixel_delta.y()
-                                is_trackpad = True
-
-                        if scroll_delta == 0 and hasattr(event, 'delta'):
-                            delta_int = event.delta()
-                            if delta_int != 0:
-                                scroll_delta = delta_int
-                                # Detect trackpad by small delta values (typically < 120)
-                                if abs(delta_int) < 120:
-                                    is_trackpad = True
-
-                        if scroll_delta == 0:
-                            return
-
-                        # Reduce trackpad sensitivity by 10x for better control
-                        if is_trackpad:
-                            scroll_delta = scroll_delta / 10.0
-
-                        if scroll_delta > 0:
+                        if event.delta() > 0:
                             delta = 0.66 * delta
                         else:
                             delta = 1.33 * delta
