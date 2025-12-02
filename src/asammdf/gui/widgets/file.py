@@ -667,7 +667,10 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
             for i, group in enumerate(self.mdf.groups):
                 for j, ch in enumerate(group.channels):
                     entry = i, j
-                    bus = group.channel_group.acq_source.path or "None"
+                    if group.channel_group.acq_source is None:
+                        bus = "None"
+                    else:
+                        bus = group.channel_group.acq_source.path
                     entry_name = f"{ch.name} —— {bus:<10}"
 
                     # Limit search to 10k items
