@@ -667,8 +667,8 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
             for i, group in enumerate(self.mdf.groups):
                 for j, ch in enumerate(group.channels):
                     entry = i, j
-                    if group.channel_group.acq_source is None:
-                        bus = "None"
+                    if getattr(group.channel_group, "acq_source", None) is None:
+                        bus = "none"
                     else:
                         bus = group.channel_group.acq_source.path
                     entry_name = f"{ch.name} —— {bus:<10}"
