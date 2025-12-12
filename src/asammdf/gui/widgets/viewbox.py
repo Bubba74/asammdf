@@ -373,6 +373,10 @@ class ViewBoxWithCursor(pg.ViewBox):
                 delta = y_range[1] - y_range[0]
                 y_range = y_pos_val - delta / 2, y_pos_val + delta / 2
 
+        if mask == [True, True]:
+            is_shift_held = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.ShiftModifier)
+            mask = [is_shift_held, not is_shift_held]
+
         if not mask[0]:
             x_range = None
 

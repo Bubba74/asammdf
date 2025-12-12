@@ -458,9 +458,10 @@ class FormatedAxis(pg.AxisItem):
             event.accept()
         else:
             # this is the main Y axis or the X axis
-            if self.orientation in ("top", "bottom"):
+            if self.orientation in ("top", "bottom", "left", "right"):
                 super().wheelEvent(event)
             else:
+                print("formated_axis :: wheel_event :: lv not None :: no orientation?")
                 # main Y axis
 
                 if not lv.state["mouseEnabled"][1]:
