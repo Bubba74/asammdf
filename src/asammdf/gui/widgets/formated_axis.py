@@ -190,7 +190,7 @@ class FormatedAxis(pg.AxisItem):
         if self.locked:
             return
 
-        if self.orientation in ("left", "right"):
+        if self.orientation in ("left", "right") and False:  # deprecated
             ev = event
             ev.accept()
 
@@ -230,7 +230,7 @@ class FormatedAxis(pg.AxisItem):
 
                 self.setRange(mid - delta / 2, mid + delta / 2)
         else:
-            return self.linkedView().mouseDragEvent(event, axis=0, ignore_cursor=True)
+            event.ignore()
 
     def mouseClickEvent(self, event):
         if event.button() == QtCore.Qt.MouseButton.RightButton:
