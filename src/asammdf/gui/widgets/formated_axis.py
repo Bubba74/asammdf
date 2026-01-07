@@ -133,6 +133,20 @@ class FormatedAxis(pg.AxisItem):
                     strns.append(val)
             elif self.format == "time":
                 strns = [str(timedelta(seconds=val)) for val in values]
+            elif self.format == "time_only":
+                strns = (
+                    (
+                        pd.to_timedelta(
+                            np.array(values),
+                            unit="s",
+                            errors="coerce",
+                        )
+                        + self.origin
+                    )
+                    .astype(str)
+                    .to_list()
+                )
+                strns = [s.split(" ")[-1] for s in strns]
             elif self.format == "date":
                 strns = (
                     (

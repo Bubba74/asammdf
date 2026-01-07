@@ -6278,6 +6278,9 @@ class CursorInfo(QtWidgets.QLabel):
                         cursor_info_text = template.format(position)
                 elif fmt == "time":
                     cursor_info_text = f"{self.name} = {timedelta(seconds=position)}"
+                elif fmt == "time_only":
+                    position_date = self.plot.x_axis.origin + timedelta(seconds=position)
+                    cursor_info_text = f"{self.name} = {str(position_date).split(' ')[-1]}"
                 elif fmt == "date":
                     position_date = self.plot.x_axis.origin + timedelta(seconds=position)
                     cursor_info_text = f"{self.name} = {position_date}"
@@ -6305,6 +6308,12 @@ class CursorInfo(QtWidgets.QLabel):
             elif fmt == "time":
                 start_info = f"{timedelta(seconds=start)}"
                 stop_info = f"{timedelta(seconds=stop)}"
+                delta_info = f"{timedelta(seconds=(stop - start))}"
+            elif fmt == "time_only":
+                start_str = str(timedelta(seconds=start)).split()[-1] if ' ' in str(timedelta(seconds=start)) else str(timedelta(seconds=start))
+                stop_str = str(timedelta(seconds=stop)).split()[-1] if ' ' in str(timedelta(seconds=stop)) else str(timedelta(seconds=stop))
+                start_info = start_str
+                stop_info = stop_str
                 delta_info = f"{timedelta(seconds=(stop - start))}"
             elif fmt == "date":
                 start_info = self.plot.x_axis.origin + timedelta(seconds=start)

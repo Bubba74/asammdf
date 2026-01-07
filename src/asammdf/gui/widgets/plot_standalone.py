@@ -62,7 +62,7 @@ class PlotWindow(QtWidgets.QMainWindow):
         # plot X axis display mode
         plot_xaxis_option = QtGui.QActionGroup(self)
 
-        for option in ("seconds", "time", "date"):
+        for option in ("seconds", "time", "time only", "date"):
             action = QtGui.QAction(option, menu)
             action.setCheckable(True)
             plot_xaxis_option.addAction(action)
@@ -341,6 +341,8 @@ class PlotWindow(QtWidgets.QMainWindow):
             fmt = "phys"
         elif option == "time":
             fmt = "time"
+        elif option == "time only":
+            fmt = "time_only"
         elif option == "date":
             fmt = "time"
 
