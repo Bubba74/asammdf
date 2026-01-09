@@ -169,10 +169,31 @@ def remove_common_prefix_from_conversion(conversion):
     # Collect all text values from the conversion
     texts = []
     text_attrs = []
+    loose = []
     for text_N, label in conversion.referenced_blocks.items():
         if text_N != "default_addr":
             text_attrs.append(text_N)
             texts.append(label)
+            loose.append(False)
+
+    # Look for loose references, why do these exist?
+    ix = 0
+    while True:
+        text_N = f"text_{ix}"
+        if label := getattr(conversion, text_N, None):
+            assert text_N not in conversion.referenced_blocks
+            text_attrs.append(text_N)
+            texts.append(label)
+            loose.append(True)
+            ix += 1
+        else:
+            break
+
+    # Manually clean up null-terminated strings
+    for ix, label in enumerate(texts):
+        if b'\x00' in label:
+            print(f"Warn: null-terminated label {label}")
+            texts[ix] = label.split(b'\x00')[0]
 
     if len(texts) < 2:
         return  # Need at least 2 values to find common prefix
@@ -197,10 +218,14 @@ def remove_common_prefix_from_conversion(conversion):
 
     # Apply prefix removal if we found a common prefix
     if common_prefix_count > 0:
-        for attr, label in zip(text_attrs, texts):
+        for text_N, label, is_loose in zip(text_attrs, texts, loose):
             parts = label.split(separator)
             trimmed = separator.join(parts[common_prefix_count:])
-            conversion.referenced_blocks[attr] = trimmed
+
+            if is_loose:
+                setattr(conversion, text_N, trimmed)
+            else:
+                conversion.referenced_blocks[text_N] = trimmed
 
 
 def get_descriptions_by_uuid(mime):
@@ -305,7 +330,6 @@ class PlotSignal(Signal):
                     self.phys_samples = samples
             else:
                 self.text_conversion = self.conversion
-                # Remove common prefix from text conversion values
                 remove_common_prefix_from_conversion(self.text_conversion)
                 self.phys_samples = self.raw_samples = self.samples
 
