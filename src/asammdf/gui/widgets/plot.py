@@ -4,6 +4,7 @@ from functools import lru_cache, partial, reduce
 from math import ceil
 import os
 from pathlib import Path
+from pprint import pprint
 from tempfile import gettempdir
 from threading import Lock
 from time import perf_counter
@@ -166,28 +167,34 @@ def remove_common_prefix_from_conversion(conversion):
     if not conversion or not hasattr(conversion, "referenced_blocks"):
         return
 
-    # Collect all text values from the conversion
-    texts = []
-    text_attrs = []
-    loose = []
-    for text_N, label in conversion.referenced_blocks.items():
-        if text_N != "default_addr":
-            text_attrs.append(text_N)
-            texts.append(label)
-            loose.append(False)
+    table = {}
+    num_fields = (
+        conversion.get("val_param_nr") or
+        conversion.get("ref_param_nr")
+    )
+    if "val_param_nr" in conversion:
+
 
     # Look for loose references, why do these exist?
     ix = 0
     while True:
         text_N = f"text_{ix}"
         if label := getattr(conversion, text_N, None):
-            assert text_N not in conversion.referenced_blocks
-            text_attrs.append(text_N)
-            texts.append(label)
-            loose.append(True)
+            # if text_N in conversion.referenced_blocks:
+            #     print("Faulty conversion table:")
+            #     pprint(str(conversion))
+            if not isinstance(label, int):
+                text_attrs.append(text_N)
+                texts.append(label)
+                loose.append(True)
             ix += 1
         else:
             break
+
+    # Collect all text values from the conversion
+    for text_N, label in conversion.referenced_blocks.items():
+        if text_N != "default_addr":
+            table[text_N] = text_N
 
     # Manually clean up null-terminated strings
     for ix, label in enumerate(texts):
@@ -330,7 +337,9 @@ class PlotSignal(Signal):
                     self.phys_samples = samples
             else:
                 self.text_conversion = self.conversion
+                print("Prior", self.text_conversion)
                 remove_common_prefix_from_conversion(self.text_conversion)
+                print("Post", self.text_conversion)
                 self.phys_samples = self.raw_samples = self.samples
 
         else:
