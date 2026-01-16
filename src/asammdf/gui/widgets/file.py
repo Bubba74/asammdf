@@ -652,17 +652,23 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
             items = []
 
             t = time()
-            name_pattern = ".*" + self.channels_search_name.text().strip() + ".*"
-            # print("Searching channel names for:", name_pattern)
-            if True:  # TODO self.case_sensitivity.currentText() == "Case insensitive":
-                name_pattern = re.compile(f"(?i){name_pattern}")
-            else:
-                name_pattern = re.compile(name_pattern)
 
-            bus_pattern = self.channels_search_bus.text().strip()
-            # print("Searching channel buses for:", bus_pattern)
-            bus_pattern = re.compile(f"(?i){bus_pattern}")
-            # print(f"Pattern compilation took {time() - t:.2f}s"); t = time()
+            try:
+                name_pattern = ".*" + self.channels_search_name.text().strip() + ".*"
+                # print("Searching channel names for:", name_pattern)
+                if True:  # TODO self.case_sensitivity.currentText() == "Case insensitive":
+                    name_pattern = re.compile(f"(?i){name_pattern}")
+                else:
+                    name_pattern = re.compile(name_pattern)
+
+                bus_pattern = self.channels_search_bus.text().strip()
+                # print("Searching channel buses for:", bus_pattern)
+                bus_pattern = re.compile(f"(?i){bus_pattern}")
+                # print(f"Pattern compilation took {time() - t:.2f}s"); t = time()
+            except re.error:
+                name_pattern = re.compile("^$")
+                bus_pattern = re.compile("^$")
+            comment_pattern = re.compile("<TX>(\w+)\.(\w+)</TX>")
 
             for i, group in enumerate(self.mdf.groups):
                 for j, ch in enumerate(group.channels):
@@ -671,6 +677,13 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
                         bus = "none"
                     else:
                         bus = group.channel_group.acq_source.path
+
+                        if bus == "Message":
+                            match = comment_pattern.search(group.channel_group.acq_source.comment)
+                            if match:
+                                real_bus = match.group(1)
+                                real_message = match.group(2)
+                                bus = f"{real_bus} : {real_message}"
                     entry_name = f"{ch.name} —— {bus:<10}"
 
                     # Limit search to 10k items
