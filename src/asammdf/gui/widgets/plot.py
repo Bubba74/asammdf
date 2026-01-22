@@ -181,10 +181,11 @@ def remove_common_prefix_from_conversion(conversion):
     while True:
         text_N = f"text_{ix}"
         if label := getattr(conversion, text_N, None):
-            assert text_N not in conversion.referenced_blocks
-            text_attrs.append(text_N)
-            texts.append(label)
-            loose.append(True)
+            # assert text_N not in conversion.referenced_blocks
+            if not isinstance(label, int):
+                text_attrs.append(text_N)
+                texts.append(label)
+                loose.append(True)
             ix += 1
         else:
             break
@@ -226,6 +227,10 @@ def remove_common_prefix_from_conversion(conversion):
                 setattr(conversion, text_N, trimmed)
             else:
                 conversion.referenced_blocks[text_N] = trimmed
+
+    # Other cleanup
+    if hasattr(conversion, "_cache"):
+        conversion._cache = None
 
 
 def get_descriptions_by_uuid(mime):
@@ -330,7 +335,10 @@ class PlotSignal(Signal):
                     self.phys_samples = samples
             else:
                 self.text_conversion = self.conversion
+                print("Prior conversion", self.text_conversion)
                 remove_common_prefix_from_conversion(self.text_conversion)
+                print()
+                print("Post conversion", self.text_conversion)
                 self.phys_samples = self.raw_samples = self.samples
 
         else:
