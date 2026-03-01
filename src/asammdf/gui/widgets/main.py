@@ -33,6 +33,8 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         super(Ui_PyMDFMainWindow, self).__init__(*args, **kwargs)
         WithMDIArea.__init__(self, comparison=True)
         self.setupUi(self)
+        app = QtWidgets.QApplication.instance()
+        app.setWindowIcon(QtGui.QIcon(":/asammdf.png"))
         self._settings = QtCore.QSettings()
         self._settings.setValue("interface/current_theme", self._settings.value("interface/theme", "Light"))
         self._light_palette = self.palette()
@@ -108,6 +110,11 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         action = QtGui.QAction(icon, "Open", menu)
         action.triggered.connect(self.open)
         action.setShortcut(QtGui.QKeySequence("Ctrl+O"))
+        open_group.addAction(action)
+
+        action = QtGui.QAction(icon, "Replace", menu)
+        action.triggered.connect(self.replace_file)
+        action.setShortcut(QtGui.QKeySequence("Ctrl+Shift+O"))
         open_group.addAction(action)
 
         action = QtGui.QAction(icon, "Open folder", menu)
@@ -248,7 +255,7 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         # plot X axis display mode
         plot_xaxis_option = QtGui.QActionGroup(self)
 
-        for option in ("seconds", "time", "date"):
+        for option in ("seconds", "time", "time only", "date"):
             action = QtGui.QAction(option, menu)
             action.setCheckable(True)
             plot_xaxis_option.addAction(action)
@@ -402,9 +409,9 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
 
         icon = QtGui.QIcon()
         icon.addPixmap(QtGui.QPixmap(":/fit.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
-        fullscreen = QtGui.QAction(icon, f"{'Fullscreen': <20}\tF11", menu)
+        fullscreen = QtGui.QAction(icon, f"{'Fullscreen': <20}\tCtrl+Shift+F", menu)
         fullscreen.triggered.connect(self.toggle_fullscreen)
-        fullscreen.setShortcut(QtCore.Qt.Key.Key_F11)
+        fullscreen.setShortcut(QtGui.QKeySequence("Ctrl+Shift+F"))
 
         icon = QtGui.QIcon()
         icon.addPixmap(QtGui.QPixmap(":/fit.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
@@ -659,10 +666,10 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
         action.setShortcut(QtGui.QKeySequence("Shift+C"))
         subs.addAction(action)
 
-        action = QtGui.QAction("{: <20}\tShift+T".format("Tile sub-windows in a grid"), menu)
-        action.triggered.connect(partial(self.show_sub_windows, mode="tile"))
-        action.setShortcut(QtGui.QKeySequence("Shift+T"))
-        subs.addAction(action)
+        # action = QtGui.QAction("{: <20}\tCtrl+Shift+T".format("Tile sub-windows in a grid"), menu)
+        # action.triggered.connect(partial(self.show_sub_windows, mode="tile"))
+        # action.setShortcut(QtGui.QKeySequence("Ctrl+Shift+T"))
+        # subs.addAction(action)
 
         action = QtGui.QAction("{: <20}\tShift+V".format("Tile sub-windows vertically"), menu)
         action.triggered.connect(partial(self.show_sub_windows, mode="tile vertically"))
@@ -1124,6 +1131,8 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
             fmt = "phys"
         elif option == "time":
             fmt = "time"
+        elif option == "time only":
+            fmt = "time_only"
         elif option == "date":
             fmt = "date"
 
@@ -1420,10 +1429,36 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
                 self.files.setTabToolTip(index, str(file_name))
                 self.files.setCurrentIndex(index)
                 widget.open_new_files.connect(self._open_file)
+                widget.replace_files_request.connect(self._handle_replace_files)
                 widget.full_screen_toggled.connect(self.toggle_fullscreen)
                 self.edit_cursor_options()
 
                 widget.finalize_init()
+
+    def _handle_replace_files(self, file_names, saved_config):
+        """Handle replace file request from FileWidget"""
+        # Get the index of the widget that sent the signal
+        sender_widget = self.sender()
+        current_index = self.files.indexOf(sender_widget)
+
+        if current_index < 0:
+            return
+
+        # Close the current file
+        self.close_file(current_index)
+
+        # Open new file(s)
+        for file_name in natsorted(file_names):
+            self._open_file(file_name)
+
+        # Restore windows on the newly opened file
+        new_widget = self.files.widget(current_index)
+        if new_widget and saved_config.get("windows"):
+            for window_info in saved_config["windows"]:
+                try:
+                    new_widget.load_window(window_info)
+                except Exception:
+                    pass
 
     def open_file(self, event):
         system = platform.system().lower()
@@ -1453,6 +1488,65 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
 
         for file_name in natsorted(file_names):
             self._open_file(file_name)
+
+    def replace_file(self, event):
+        # Only works in single files mode
+        if self.stackedWidget.currentIndex() != 0:
+            return
+
+        # Get current tab index
+        current_index = self.files.currentIndex()
+        if current_index < 0:
+            # No file open, just open a new one
+            self.open_file(event)
+            return
+
+        # Save the current window configurations before closing
+        current_widget = self.files.widget(current_index)
+        saved_config = current_widget.to_config()
+
+        system = platform.system().lower()
+        if system == "linux":
+            # see issue #567
+            # file extension is case sensitive on linux
+            file_names, _ = QtWidgets.QFileDialog.getOpenFileNames(
+                self,
+                "Select measurement file to replace current file",
+                self._settings.value("last_opened_path", "", str),
+                "CSV (*.csv);;MDF v3 (*.dat *.mdf);;MDF v4(*.mf4 *.mf4z);;DL3/ERG files (*.dl3 *.erg);;All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+                "All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+                options=QtWidgets.QFileDialog.Option.DontUseNativeDialog,
+            )
+        else:
+            file_names, _ = QtWidgets.QFileDialog.getOpenFileNames(
+                self,
+                "Select measurement file to replace current file",
+                self._settings.value("last_opened_path", "", str),
+                "CSV (*.csv);;MDF v3 (*.dat *.mdf);;MDF v4(*.mf4 *.mf4z);;DL3/ERG files (*.dl3 *.erg);;All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+                "All files (*.csv *.dat *.mdf *.mf4 *.mf4z *.dl3 *.erg)",
+            )
+
+        if file_names:
+            self._settings.setValue("last_opened_path", file_names[0])
+            gc.collect()
+
+            # Close the current file
+            self.close_file(current_index)
+
+            # Open the new file(s)
+            for file_name in natsorted(file_names):
+                self._open_file(file_name)
+
+            # Restore the windows on the first opened file
+            new_widget = self.files.widget(current_index)
+            if new_widget and saved_config.get("windows"):
+                # Restore each window
+                for window_info in saved_config["windows"]:
+                    try:
+                        new_widget.load_window(window_info)
+                    except Exception:
+                        # If a window fails to load (e.g., missing channels), skip it
+                        pass
 
     def open_folder(self, event):
         folder = QtWidgets.QFileDialog.getExistingDirectory(
@@ -1600,16 +1694,56 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
     def dropEvent(self, e):
         try:
             if self.stackedWidget.currentIndex() == 0:
-                for path in e.mimeData().text().splitlines():
-                    path = Path(path.replace(r"file:///", ""))
+                from .dialogs.file_action_dialog import FileActionDialog
+
+                files = []
+                for url in e.mimeData().urls():
+                    path = Path(url.toLocalFile())
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
-                        self._open_file(path)
+                        files.append(str(path))
+
+                if files:
+                    # Show dialog to ask user what to do
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        if dialog.should_replace():
+                            # Use the replace_file logic
+                            current_index = self.files.currentIndex()
+                            if current_index >= 0:
+                                # Save window config before closing
+                                current_widget = self.files.widget(current_index)
+                                saved_config = current_widget.to_config()
+
+                                # Close current file
+                                self.close_file(current_index)
+
+                                # Open new file(s)
+                                for file_name in natsorted(files):
+                                    self._open_file(file_name)
+
+                                # Restore windows
+                                new_widget = self.files.widget(current_index)
+                                if new_widget and saved_config.get("windows"):
+                                    for window_info in saved_config["windows"]:
+                                        try:
+                                            new_widget.load_window(window_info)
+                                        except Exception:
+                                            pass
+                            else:
+                                # No file open, just open
+                                for file_name in natsorted(files):
+                                    self._open_file(file_name)
+                        else:
+                            # Add new trace(s)
+                            for file_name in natsorted(files):
+                                self._open_file(file_name)
             else:
                 icon = QtGui.QIcon()
                 icon.addPixmap(QtGui.QPixmap(":/file.png"), QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.Off)
 
-                for path in e.mimeData().text().splitlines():
-                    path = Path(path.replace(r"file:///", ""))
+                for url in e.mimeData().urls():
+                    path = Path(url.toLocalFile())
                     if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
                         row = self.batch.files_list.count()
                         self.batch.files_list.addItem(str(path))
@@ -1693,6 +1827,11 @@ class MainWindow(WithMDIArea, Ui_PyMDFMainWindow, QtWidgets.QMainWindow):
                                 if mdi.windowTitle() == window_type:
                                     self.add_new_channels(names, mdi.widget())
                                     break
+
+        elif key == QtCore.Qt.Key.Key_F and modifier == QtCore.Qt.KeyboardModifier.AltModifier:
+            if self.files.count() and self.stackedWidget.currentIndex() == 0:
+                self.files.currentWidget().keyPressEvent(event)
+            event.accept()
 
         elif key == QtCore.Qt.Key.Key_F11:
             self.toggle_fullscreen()

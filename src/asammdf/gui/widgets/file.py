@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from time import time
 from functools import partial
 from hashlib import md5
 import json
@@ -118,6 +119,7 @@ class Delegate(QtWidgets.QStyledItemDelegate):
 
 class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
     open_new_files = QtCore.Signal(object)
+    replace_files_request = QtCore.Signal(object, object)  # (file_names, saved_config)
     full_screen_toggled = QtCore.Signal()
     display_file_modified = QtCore.Signal(str)
 
@@ -309,8 +311,14 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
             self.mdi_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             self.splitter.addWidget(self.mdi_area)
 
-            self.channels_tree.itemDoubleClicked.connect(self.show_info)
-            self.filter_tree.itemDoubleClicked.connect(self.show_info)
+            self.search_update_timer = QtCore.QTimer(self)
+            self.search_update_timer.setSingleShot(True)
+            self.search_update_timer.setInterval(200) # ms delay
+            self.search_update_timer.timeout.connect(partial(self._update_channel_tree, widget=self.channels_tree))
+            self.channels_search_name.textChanged.connect(self.search_update_timer.start)
+            self.channels_search_bus.textChanged.connect(self.search_update_timer.start)
+            self.channels_tree.itemDoubleClicked.connect(self.add_channel_to_plot)
+            self.filter_tree.itemDoubleClicked.connect(self.add_channel_to_plot)
 
             self.channel_view.setCurrentIndex(-1)
             self.filter_view.setCurrentIndex(-1)
@@ -514,6 +522,10 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
         self.restore_export_setttings()
         self.connect_export_updates()
 
+        # Add Ctrl+N shortcut to create new plot window (works even when tree has focus)
+        self.new_plot_shortcut = QtGui.QShortcut(QtGui.QKeySequence("Ctrl+N"), self)
+        self.new_plot_shortcut.activated.connect(lambda: self._create_window(window_type="Plot"))
+
     def sizeHint(self):
         return QtCore.QSize(1, 1)
 
@@ -548,6 +560,7 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
         iterator = QtWidgets.QTreeWidgetItemIterator(widget)
         signals = set()
 
+        # print("\nTime start"); t = time()
         if widget.mode == "Internal file structure":
             while item := iterator.value():
                 if item.entry[1] != 0xFFFFFFFFFFFFFFFF:
@@ -561,18 +574,62 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
                     signals.add(item.entry)
 
                 iterator += 1
+        # print(f"Iterating took {time() - t:.2f}s"); t = time()
 
         widget.collapseAll()
         widget.clear()
         widget.mode = view.currentText()
+        # print(f"Widget management took {time() - t:.2f}s"); t = time()
 
         if widget.mode == "Natural sort":
             items = []
+
+            t = time()
+
+            try:
+                name_pattern = ".*" + self.channels_search_name.text().strip() + ".*"
+                # print("Searching channel names for:", name_pattern)
+                if True:  # TODO self.case_sensitivity.currentText() == "Case insensitive":
+                    name_pattern = re.compile(f"(?i){name_pattern}")
+                else:
+                    name_pattern = re.compile(name_pattern)
+
+                bus_pattern = self.channels_search_bus.text().strip()
+                # print("Searching channel buses for:", bus_pattern)
+                bus_pattern = re.compile(f"(?i){bus_pattern}")
+                # print(f"Pattern compilation took {time() - t:.2f}s"); t = time()
+            except re.error:
+                name_pattern = re.compile("^$")
+                bus_pattern = re.compile("^$")
+            comment_pattern = re.compile("<TX>(\w+)\.(\w+)</TX>")
+
             for i, group in enumerate(self.mdf.groups):
                 for j, ch in enumerate(group.channels):
                     entry = i, j
+                    if getattr(group.channel_group, "acq_source", None) is None:
+                        bus = "none"
+                    else:
+                        bus = group.channel_group.acq_source.path
 
-                    channel = MinimalTreeItem(entry, ch.name, strings=[ch.name], origin_uuid=self.uuid)
+                        if bus == "Message":
+                            match = comment_pattern.search(group.channel_group.acq_source.comment)
+                            if match:
+                                real_bus = match.group(1)
+                                real_message = match.group(2)
+                                bus = f"{real_bus} : {real_message}"
+                    entry_name = f"{ch.name} —— {bus:<10}"
+
+                    # Limit search to 10k items
+                    if len(items) >= 10_000:
+                        break
+
+                    # Apply search
+                    if not name_pattern.search(ch.name):
+                        continue
+                    if not bus_pattern.search(bus):
+                        continue
+
+                    channel = MinimalTreeItem(entry, ch.name, strings=[entry_name, ch.name], origin_uuid=self.uuid)
                     channel.setToolTip(0, f"{ch.name} @ group {i}, index {j}")
 
                     if entry in signals:
@@ -581,12 +638,16 @@ class FileWidget(WithMDIArea, Ui_file_widget, QtWidgets.QWidget):
                         channel.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
 
                     items.append(channel)
+            # print(f"Collecting {len(items)} items took {time() - t:.2f}s"); t = time()
 
             if len(items) < 30000:
                 items = natsorted(items, key=lambda x: x.name)
             else:
                 items.sort(key=lambda x: x.name)
+            # print(f"Sorting took {time() - t:.2f}s"); t = time()
+
             widget.addTopLevelItems(items)
+            # print(f"Adding took {time() - t:.2f}s"); t = time()
 
         elif widget.mode == "Internal file structure":
             items = []
@@ -1611,6 +1672,51 @@ MultiRasterSeparator;&
             msg = ChannelInfoDialog(channel, self)
             msg.show()
 
+    def add_channel_to_plot(self, item, column):
+        """Add a channel to the last active plot window on double-click."""
+        group_index, index = item.entry
+
+        # Skip if this is a channel group (not a channel)
+        if index == 0xFFFFFFFFFFFFFFFF:
+            return
+
+        # Get channel info
+        ch = self.mdf.groups[group_index].channels[index]
+
+        # Build the signal dictionary in the expected format
+        signal_info = {
+            "name": ch.name,
+            "group_index": group_index,
+            "channel_index": index,
+            "origin_uuid": self.uuid,
+            "type": "channel",
+            "ranges": [],
+            "uuid": os.urandom(6).hex(),
+            "enabled": True,
+        }
+
+        # Find the last active plot window
+        active_window = self.mdi_area.activeSubWindow()
+
+        if active_window and isinstance(active_window.widget(), Plot):
+            # Add to the active plot window
+            plot_widget = active_window.widget()
+            self.add_new_channels([signal_info], plot_widget)
+        else:
+            # No active plot window, find the most recent plot window
+            plot_windows = [
+                window for window in self.mdi_area.subWindowList()
+                if isinstance(window.widget(), Plot)
+            ]
+
+            if plot_windows:
+                # Use the first plot window (most recently created/used)
+                plot_widget = plot_windows[0].widget()
+                self.add_new_channels([signal_info], plot_widget)
+            else:
+                # No plot windows exist, create a new one with this channel
+                self.add_window(("Plot", [signal_info]))
+
     def clear_filter(self):
         iterator = QtWidgets.QTreeWidgetItemIterator(self.filter_tree)
 
@@ -1698,6 +1804,18 @@ MultiRasterSeparator;&
         self.filter_tree.clear()
 
         self.mdf = None
+
+    def replace_measurement_file(self, file_names):
+        """Replace the current measurement file while preserving all window configurations"""
+        if not file_names:
+            return
+
+        # Save current window configurations
+        saved_config = self.to_config()
+
+        # Emit signal to parent to handle the replacement
+        # Parent will close this widget and create a new one with the config
+        self.replace_files_request.emit(file_names, saved_config)
 
     def _create_window(self, event=None, window_type=None):
         if window_type is None:
@@ -2269,8 +2387,15 @@ MultiRasterSeparator;&
             self.search()
             event.accept()
 
+        elif key == QtCore.Qt.Key.Key_F and modifier == QtCore.Qt.KeyboardModifier.AltModifier:
+            self.channels_search_name.setFocus()
+
         elif key == QtCore.Qt.Key.Key_F11:
             self.full_screen_toggled.emit()
+            event.accept()
+
+        elif key == QtCore.Qt.Key.Key_N and modifier == QtCore.Qt.KeyboardModifier.ControlModifier:
+            self._create_window(window_type="Plot")
             event.accept()
 
         elif (

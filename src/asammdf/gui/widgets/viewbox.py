@@ -236,6 +236,10 @@ class ViewBoxWithCursor(pg.ViewBox):
         if axis is not None:
             mask[1 - axis] = 0.0
 
+        if mask[0] and mask[1]:
+            is_shift_held = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.ShiftModifier)
+            mask = [is_shift_held, not is_shift_held]
+
         if self.state["mouseMode"] == ViewBoxWithCursor.CursorMode and not ignore_cursor:
             if ev.button() == QtCore.Qt.MouseButton.LeftButton:
                 self.sigCursorMoved.emit(ev)
@@ -414,6 +418,10 @@ class ViewBoxWithCursor(pg.ViewBox):
             if isinstance(y_pos_val, (int, float)):
                 delta = y_range[1] - y_range[0]
                 y_range = y_pos_val - delta / 2, y_pos_val + delta / 2
+
+        if mask == [True, True]:
+            is_shift_held = bool(QtWidgets.QApplication.keyboardModifiers() & QtCore.Qt.ShiftModifier)
+            mask = [is_shift_held, not is_shift_held]
 
         if not mask[0]:
             x_range = None

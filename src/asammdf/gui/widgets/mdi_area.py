@@ -560,7 +560,7 @@ def get_required_from_computed(channel):
 def substitude_mime_uuids(mime, uuids=None, force=False):
     if not mime:
         return mime
-    
+
     if uuids is None:
         uuids = [None]
     elif not isinstance(uuids, (tuple, list)):
@@ -3063,7 +3063,7 @@ class WithMDIArea:
                                 "type": v4c.EVENT_TYPE_TO_STRING[v4c.EVENT_TYPE_TRIGGER],
                             }
                             events.append(event)
-                            
+
             mdf = self.mdf
 
         else:
@@ -3099,7 +3099,7 @@ class WithMDIArea:
         sub.sigClosed.connect(self.window_closed_handler)
         sub.titleModified.connect(self.window_closed_handler)
         sub.pattern_modified.connect(self.window_pattern_modified)
-        
+
         if not self.subplots:
             self.mdi_area.clear_windows()
             w = self.mdi_area.addSubWindow(sub)

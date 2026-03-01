@@ -15,6 +15,7 @@ from ...signal import Signal
 from .. import utils
 from ..dialogs.advanced_search import AdvancedSearch
 from ..dialogs.conversion_editor import ConversionEditor
+from ..dialogs.file_action_dialog import FileActionDialog
 from ..dialogs.messagebox import MessageBox
 from ..dialogs.range_editor import RangeEditor
 from ..serde import ExtendedJsonDecoder, ExtendedJsonEncoder, extract_mime_names
@@ -567,6 +568,8 @@ class ChannelsTreeWidget(QtWidgets.QTreeWidget):
         self.autoscroll_mouse_pos = None
         self.drop_target = None
 
+        should_refresh = True
+
         if e.source() is self:
             item = self.itemAt(6, 6)
             self.blockSignals(True)
@@ -586,11 +589,53 @@ class ChannelsTreeWidget(QtWidgets.QTreeWidget):
 
                 self.add_channels_request.emit(names)
                 e.accept()
+            elif data.hasUrls():
+                # File drop - show dialog to choose action
+                from pathlib import Path
+                from .. import utils
+                files = []
+                for url in data.urls():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
+                        files.append(str(path))
+                if files:
+                    # Show dialog to ask user what to do
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        # Get the parent Plot widget and emit through its owner
+                        plot_widget = self.parent()
+                        while plot_widget and not hasattr(plot_widget, 'owner'):
+                            plot_widget = plot_widget.parent()
+                        if plot_widget and hasattr(plot_widget, 'owner'):
+                            owner = plot_widget.owner
+                            if dialog.should_replace():
+                                # Replace current file - this will delete this widget
+                                if hasattr(owner, 'replace_measurement_file'):
+                                    owner.replace_measurement_file(files)
+                                    e.accept()
+                                    should_refresh = False  # Don't refresh, widget is being deleted
+                                else:
+                                    e.ignore()
+                            else:
+                                # Add new trace
+                                if hasattr(owner, 'open_new_files'):
+                                    owner.open_new_files.emit(files)
+                                    e.accept()
+                                else:
+                                    e.ignore()
+                        else:
+                            e.ignore()
+                    else:
+                        e.ignore()
+                else:
+                    e.ignore()
             else:
                 e.ignore()
 
-        self.refresh()
-        self.update_channel_groups_count()
+        if should_refresh:
+            self.refresh()
+            self.update_channel_groups_count()
 
     def header_columns_visibility(self):
         visibility = {}

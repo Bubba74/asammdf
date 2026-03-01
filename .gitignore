@@ -218,3 +218,4 @@ doc/_build/
 test/asammdf/gui/screenshots/**
 test/asammdf/gui/test_workspace/**
 test-reports/**
+.DS_Store

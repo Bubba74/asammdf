@@ -133,6 +133,20 @@ class FormatedAxis(pg.AxisItem):
                     strns.append(val)
             elif self.format == "time":
                 strns = [str(timedelta(seconds=val)) for val in values]
+            elif self.format == "time_only":
+                strns = (
+                    (
+                        pd.to_timedelta(
+                            np.array(values),
+                            unit="s",
+                            errors="coerce",
+                        )
+                        + self.origin
+                    )
+                    .astype(str)
+                    .to_list()
+                )
+                strns = [s.split(" ")[-1] for s in strns]
             elif self.format == "date":
                 strns = (
                     (
@@ -190,7 +204,7 @@ class FormatedAxis(pg.AxisItem):
         if self.locked:
             return
 
-        if self.orientation in ("left", "right"):
+        if self.orientation in ("left", "right") and False:  # deprecated
             ev = event
             ev.accept()
 
@@ -230,7 +244,7 @@ class FormatedAxis(pg.AxisItem):
 
                 self.setRange(mid - delta / 2, mid + delta / 2)
         else:
-            return self.linkedView().mouseDragEvent(event, axis=0, ignore_cursor=True)
+            event.ignore()
 
     def mouseClickEvent(self, event):
         if event.button() == QtCore.Qt.MouseButton.RightButton:
@@ -479,9 +493,10 @@ class FormatedAxis(pg.AxisItem):
             event.accept()
         else:
             # this is the main Y axis or the X axis
-            if self.orientation in ("top", "bottom"):
+            if self.orientation in ("top", "bottom", "left", "right"):
                 super().wheelEvent(event)
             else:
+                print("formated_axis :: wheel_event :: lv not None :: no orientation?")
                 # main Y axis
 
                 if not lv.state["mouseEnabled"][1]:
@@ -593,7 +608,7 @@ class FormatedAxis(pg.AxisItem):
 
                 if self.hovering:
                     if self.background == fn.mkColor("#000000"):
-                        bk = fn.mkColor("#323232")
+                        bk = fn.mkColor("#090909")
                     else:
                         bk = fn.mkColor("#CDCDCD")
 
@@ -756,7 +771,7 @@ class FormatedAxis(pg.AxisItem):
 
             lineAlpha = self.style["tickAlpha"]
             if lineAlpha is None:
-                lineAlpha = (0.6**i) * 255
+                lineAlpha = (0.6**(i+1)) * 255
 
             elif isinstance(lineAlpha, float):
                 lineAlpha *= 255
@@ -782,7 +797,7 @@ class FormatedAxis(pg.AxisItem):
                 p2[axis] = tickStop
                 p2[axis] += tickLength * tickDir
                 tickPen = self.pen()
-                color = tickPen.color()
+                color = QtGui.QColor("#00FF00")
                 color.setAlpha(int(lineAlpha))
                 tickPen.setColor(color)
                 tickSpecs.append((tickPen, Point(p1), Point(p2)))

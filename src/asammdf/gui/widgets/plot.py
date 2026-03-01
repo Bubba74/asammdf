@@ -155,6 +155,86 @@ def simple_max(a, b):
     return a
 
 
+def remove_common_prefix_from_conversion(conversion):
+    """
+    Modify a conversion object's text_N attributes to remove common prefixes.
+    Splits only on underscore boundaries and keeps at least the final segment.
+    Modifies the conversion object in place.
+
+    Args:
+        conversion: Conversion object with a referenced_blocks dictionary
+            - where each item is a mapping from 'text_N' to its label
+    """
+    if not conversion or not hasattr(conversion, "referenced_blocks"):
+        return
+
+    # Collect all text values from the conversion
+    texts = []
+    text_attrs = []
+    loose = []
+    for text_N, label in conversion.referenced_blocks.items():
+        if text_N != "default_addr":
+            text_attrs.append(text_N)
+            texts.append(label)
+            loose.append(False)
+
+    # Look for loose references, why do these exist?
+    ix = 0
+    while True:
+        text_N = f"text_{ix}"
+        if label := getattr(conversion, text_N, None):
+            # assert text_N not in conversion.referenced_blocks
+            if not isinstance(label, int):
+                text_attrs.append(text_N)
+                texts.append(label)
+                loose.append(True)
+            ix += 1
+        else:
+            break
+
+    # Manually clean up null-terminated strings
+    for ix, label in enumerate(texts):
+        if b'\x00' in label:
+            print(f"Warn: null-terminated label {label}")
+            texts[ix] = label.split(b'\x00')[0]
+
+    if len(texts) < 2:
+        return  # Need at least 2 values to find common prefix
+
+    # Handle bytes
+    separator = b'_'
+
+    # Split all strings into segments
+    split_strings = [s.split(separator) for s in texts]
+
+    # Find common prefix segments
+    common_prefix_count = 0
+    min_segments = min(len(parts) for parts in split_strings)
+
+    # We need to keep at least 1 segment, so check up to min_segments - 1
+    for i in range(min_segments - 1):
+        first_segment = split_strings[0][i]
+        if all(parts[i] == first_segment for parts in split_strings):
+            common_prefix_count += 1
+        else:
+            break
+
+    # Apply prefix removal if we found a common prefix
+    if common_prefix_count > 0:
+        for text_N, label, is_loose in zip(text_attrs, texts, loose):
+            parts = label.split(separator)
+            trimmed = separator.join(parts[common_prefix_count:])
+
+            if is_loose:
+                setattr(conversion, text_N, trimmed)
+            else:
+                conversion.referenced_blocks[text_N] = trimmed
+
+    # Other cleanup
+    if hasattr(conversion, "_cache"):
+        conversion._cache = None
+
+
 def get_descriptions_by_uuid(mime):
     descriptions = {}
     if mime:
@@ -242,7 +322,7 @@ class PlotSignal(Signal):
         self.text_conversion = None
 
         if self.conversion:
-            samples = self.conversion.convert(self.samples, as_bytes=True)
+            samples = self.conversion.convert(self.samples, as_bytes=False)
             if samples.dtype.kind not in "SUV":
                 if not allow_nans:
                     nans = np.isnan(samples)
@@ -259,6 +339,10 @@ class PlotSignal(Signal):
                     self.phys_samples = samples
             else:
                 self.text_conversion = self.conversion
+                print("Prior conversion", self.text_conversion)
+                remove_common_prefix_from_conversion(self.text_conversion)
+                print()
+                print("Post conversion", self.text_conversion)
                 self.phys_samples = self.raw_samples = self.samples
 
         else:
@@ -1636,7 +1720,7 @@ class Plot(QtWidgets.QWidget):
             lambda x: self.plot.keyPressEvent(
                 QtGui.QKeyEvent(
                     QtCore.QEvent.Type.KeyPress,
-                    QtCore.Qt.Key.Key_I,
+                    QtCore.Qt.Key.Key_E,
                     QtCore.Qt.KeyboardModifier.NoModifier,
                 )
             )
@@ -1652,7 +1736,7 @@ class Plot(QtWidgets.QWidget):
             lambda x: self.plot.keyPressEvent(
                 QtGui.QKeyEvent(
                     QtCore.QEvent.Type.KeyPress,
-                    QtCore.Qt.Key.Key_O,
+                    QtCore.Qt.Key.Key_D,
                     QtCore.Qt.KeyboardModifier.NoModifier,
                 )
             )
@@ -2616,7 +2700,7 @@ class Plot(QtWidgets.QWidget):
         self.set_font_size(new_size)
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasFormat("application/octet-stream-asammdf"):
+        if e.mimeData().hasFormat("application/octet-stream-asammdf") or e.mimeData().hasUrls():
             e.accept()
         super().dragEnterEvent(e)
 
@@ -2628,12 +2712,38 @@ class Plot(QtWidgets.QWidget):
             if data.hasFormat("application/octet-stream-asammdf"):
                 names = extract_mime_names(data)
                 self.add_channels_request.emit(names)
+            elif data.hasUrls():
+                # File drop - show dialog to choose action
+                from ..dialogs.file_action_dialog import FileActionDialog
+                from .. import utils
+                files = []
+                for url in data.urls():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
+                        files.append(str(path))
+                if files and hasattr(self.owner, 'open_new_files'):
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        if dialog.should_replace():
+                            if hasattr(self.owner, 'replace_measurement_file'):
+                                self.owner.replace_measurement_file(files)
+                                e.accept()
+                            else:
+                                e.ignore()
+                        else:
+                            self.owner.open_new_files.emit(files)
+                            e.accept()
+                    else:
+                        e.ignore()
+                else:
+                    e.ignore()
             else:
                 e.ignore()
 
     def flash_curve(self, item, column):
         if self.plot.cursor1:
-            self.plot.flash_current_signal = 6
+            self.plot.flash_current_signal = 3
             self.plot.update()
 
     def hide_axes(self, event=None, hide=None):
@@ -2711,6 +2821,9 @@ class Plot(QtWidgets.QWidget):
         if event.keyCombination().toCombined() in self.disabled_keyboard_events:
             event.ignore()
             return
+
+        if key == QtCore.Qt.Key.Key_F and modifiers == QtCore.Qt.KeyboardModifier.AltModifier:
+            super().keyPressEvent(event)
 
         if key == QtCore.Qt.Key.Key_M and modifiers == QtCore.Qt.KeyboardModifier.NoModifier:
             event.accept()
@@ -3780,6 +3893,7 @@ class PlotGraphics(pg.PlotWidget):
             fmt = "phys"
         self.x_axis.format = fmt
         self.x_axis.origin = origin.astimezone(LOCAL_TIMEZONE)
+        self.x_axis.grid = True
 
         self.y_axis = FormatedAxis(
             "left", maxTickLength=-5, background=self.backgroundBrush().color(), linked_signal=(self, None)
@@ -3788,6 +3902,7 @@ class PlotGraphics(pg.PlotWidget):
 
         self.y_axis.scale_editor_requested.connect(self.open_scale_editor)
         self.y_axis.rangeChanged.connect(self.set_y_range)
+        self.y_axis.grid = True
 
         self.plot_item.setAxisItems({"left": self.y_axis, "bottom": self.x_axis})
 
@@ -4289,7 +4404,7 @@ class PlotGraphics(pg.PlotWidget):
         self.update()
 
     def dragEnterEvent(self, e):
-        if e.mimeData().hasFormat("application/octet-stream-asammdf"):
+        if e.mimeData().hasFormat("application/octet-stream-asammdf") or e.mimeData().hasUrls():
             e.accept()
         super().dragEnterEvent(e)
 
@@ -4350,6 +4465,32 @@ class PlotGraphics(pg.PlotWidget):
             if data.hasFormat("application/octet-stream-asammdf"):
                 names = extract_mime_names(data)
                 self.add_channels_request.emit(names)
+            elif data.hasUrls():
+                # File drop - show dialog to choose action
+                from ..dialogs.file_action_dialog import FileActionDialog
+                from .. import utils
+                files = []
+                for url in data.urls():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() in utils.SUPPORTED_FILE_EXTENSIONS:
+                        files.append(str(path))
+                if files and hasattr(self.plot_parent.owner, 'open_new_files'):
+                    dialog = FileActionDialog(parent=self)
+                    dialog.setModal(True)
+                    if dialog.exec():
+                        if dialog.should_replace():
+                            if hasattr(self.plot_parent.owner, 'replace_measurement_file'):
+                                self.plot_parent.owner.replace_measurement_file(files)
+                                e.accept()
+                            else:
+                                e.ignore()
+                        else:
+                            self.plot_parent.owner.open_new_files.emit(files)
+                            e.accept()
+                    else:
+                        e.ignore()
+                else:
+                    e.ignore()
             else:
                 e.ignore()
 
@@ -4749,7 +4890,7 @@ class PlotGraphics(pg.PlotWidget):
                 start, stop = self.viewbox.viewRange()[0]
 
                 if start <= self.cursor1.value() <= stop:
-                    mid = (stop + start) / 2 
+                    mid = (stop + start) / 2
                     start, stop = sorted([mid, self.cursor1.value()])
 
                 else:
@@ -6276,6 +6417,9 @@ class CursorInfo(QtWidgets.QLabel):
                         cursor_info_text = template.format(position)
                 elif fmt == "time":
                     cursor_info_text = f"{self.name} = {timedelta(seconds=position)}"
+                elif fmt == "time_only":
+                    position_date = self.plot.x_axis.origin + timedelta(seconds=position)
+                    cursor_info_text = f"{self.name} = {str(position_date).split(' ')[-1]}"
                 elif fmt == "date":
                     position_date = self.plot.x_axis.origin + timedelta(seconds=position)
                     cursor_info_text = f"{self.name} = {position_date}"
@@ -6303,6 +6447,12 @@ class CursorInfo(QtWidgets.QLabel):
             elif fmt == "time":
                 start_info = f"{timedelta(seconds=start)}"
                 stop_info = f"{timedelta(seconds=stop)}"
+                delta_info = f"{timedelta(seconds=(stop - start))}"
+            elif fmt == "time_only":
+                start_str = str(timedelta(seconds=start)).split()[-1] if ' ' in str(timedelta(seconds=start)) else str(timedelta(seconds=start))
+                stop_str = str(timedelta(seconds=stop)).split()[-1] if ' ' in str(timedelta(seconds=stop)) else str(timedelta(seconds=stop))
+                start_info = start_str
+                stop_info = stop_str
                 delta_info = f"{timedelta(seconds=(stop - start))}"
             elif fmt == "date":
                 start_info = self.plot.x_axis.origin + timedelta(seconds=start)
